@@ -402,7 +402,7 @@ function renderAdminForm() {
     </details>`).join("");
 
   $("#admin-fields").innerHTML = `
-    <fieldset class="admin-group"><legend>Your welcome</legend>
+    <fieldset class="admin-group" id="section-welcome"><legend>Your welcome</legend>
       <div class="admin-group-grid">
         <label class="form-field full-admin-field">About Azania<textarea name="about" rows="4" maxlength="1200" required>${escapeHtml(site.about)}</textarea></label>
         <label class="form-field">Address<input name="location" maxlength="180" value="${escapeHtml(site.contact.location)}" required></label>
@@ -413,23 +413,23 @@ function renderAdminForm() {
         <label class="form-field">TikTok profile URL<input name="tiktok" type="url" maxlength="300" value="${escapeHtml(site.contact.tiktok)}" placeholder="https://tiktok.com/@…"></label>
       </div>
     </fieldset>
-    <fieldset class="admin-group"><legend>Appointment hours <small>— confirm this example schedule before launch</small></legend>
+    <fieldset class="admin-group" id="section-hours"><legend>Appointment hours <small>— confirm this example schedule before launch</small></legend>
       <div class="admin-group-grid">
         <label class="form-field">Opening time<input name="open" type="time" value="${escapeHtml(site.hours.open)}" required></label>
         <label class="form-field">Closing time<input name="close" type="time" value="${escapeHtml(site.hours.close)}" required></label>
         <div class="form-field full-admin-field">Open days<div class="admin-days">${weekdays.map((day, index) => `<label class="admin-day"><input type="checkbox" name="day" value="${index}"${site.hours.days.includes(index) ? " checked" : ""}>${day.slice(0, 3)}</label>`).join("")}</div></div>
       </div>
     </fieldset>
-    <fieldset class="admin-group"><legend>Your treatments</legend>
+    <fieldset class="admin-group" id="section-treatments"><legend>Your treatments</legend>
       <label class="admin-day"><input type="checkbox" name="confirmPrices"${site.pricesAreIndicative ? "" : " checked"}> I have verified these prices and they are ready to display</label>
       <div>${serviceFields}</div>
       <div class="admin-actions"><button class="small-button" type="button" id="add-service">Add a treatment</button></div>
     </fieldset>
-    <fieldset class="admin-group"><legend>Seasonal offers</legend>
+    <fieldset class="admin-group" id="section-offers"><legend>Seasonal offers</legend>
       <div id="promotion-fields">${promotionFields || `<p class="admin-hint">No offers yet. Add one when you’re ready to share it.</p>`}</div>
       <div class="admin-actions"><button class="small-button" type="button" id="add-promotion">Add an offer</button></div>
     </fieldset>
-    <fieldset class="admin-group"><legend>Gallery</legend><div>${galleryFields}</div></fieldset>`;
+    <fieldset class="admin-group" id="section-gallery"><legend>Gallery</legend><div>${galleryFields}</div></fieldset>`;
 }
 
 function serviceFromFields(formData, index, existing) {
@@ -466,6 +466,8 @@ function galleryFromFields(formData, index, existing) {
 
 function renderBookings(bookings) {
   const target = $("#admin-bookings");
+  if (!target) return;
+  renderManagementOverview(bookings);
   if (!bookings.length) {
     target.innerHTML = "<p>No appointments yet. New bookings will appear here.</p>";
     return;
@@ -481,13 +483,37 @@ function renderBookings(bookings) {
     </tr>`).join("")}</tbody></table>`;
 }
 
+function renderManagementOverview(bookings = []) {
+    if (!$("#admin-dashboard")) return;
+    const today = localDateString();
+    const upcoming = bookings.filter((booking) => booking.status === "confirmed" && booking.date >= today);
+    const setText = (selector, value) => {
+      const element = $(selector);
+      if (element) element.textContent = value;
+    };
+    setText("#admin-stat-today", String(bookings.filter((booking) => booking.date === today && booking.status === "confirmed").length));
+    setText("#admin-stat-upcoming", String(upcoming.length));
+    setText("#admin-stat-treatments", String(site ? site.services.length : 0));
+    setText("#admin-summary-location", site ? site.contact.location : "—");
+    setText("#admin-summary-hours", site ? `${site.hours.open} – ${site.hours.close} · ${site.hours.days.length} days a week` : "—");
+
+    const preview = $("#admin-gallery-preview");
+    if (preview) {
+      preview.innerHTML = site && site.gallery.length
+        ? site.gallery.slice(0, 2).map((image) => `<figure><img src="${escapeHtml(image.image)}" alt="${escapeHtml(image.alt)}"><figcaption>${escapeHtml(image.caption)}</figcaption></figure>`).join("")
+        : "<p class=\"admin-hint\">Add images to your gallery to see them here.</p>";
+    }
+}
+
 async function refreshBookings() {
   const target = $("#admin-bookings");
+    if (!target) return;
   target.innerHTML = "<p>Refreshing appointments…</p>";
   try {
     const result = await requestJson("/api/admin/bookings");
     renderBookings(result.bookings);
   } catch (error) {
+      renderManagementOverview();
     target.innerHTML = `<p>${escapeHtml(error.message)}</p>`;
   }
 }
@@ -504,10 +530,16 @@ async function checkAdminSession() {
       $("#admin-login").hidden = true;
       $("#admin-dashboard").hidden = false;
       renderAdminForm();
+      renderManagementOverview();
       await refreshBookings();
     }
-  } catch {
+  } catch (error) {
     adminSignedIn = false;
+    const feedback = $("#login-message");
+    if (feedback) {
+      feedback.textContent = error.message;
+      feedback.classList.add("is-error");
+    }
   }
 }
 
@@ -662,23 +694,7 @@ async function initialize() {
     }
   });
 
-  if ($("#admin-trigger")) {
-    $("#admin-trigger").addEventListener("click", async () => {
-      $("#admin-dialog").showModal();
-      setDialogState(true);
-      await checkAdminSession();
-    });
-    $("#admin-close").addEventListener("click", () => {
-      $("#admin-dialog").close();
-      setDialogState(false);
-    });
-    $("#admin-dialog").addEventListener("click", (event) => {
-      if (event.target === $("#admin-dialog")) {
-        $("#admin-dialog").close();
-        setDialogState(false);
-      }
-    });
-    $("#admin-dialog").addEventListener("close", () => setDialogState($("#confirmation-dialog")?.open));
+  if ($("#admin-login-form")) {
     $("#admin-login-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -693,6 +709,7 @@ async function initialize() {
         $("#admin-login").hidden = true;
         $("#admin-dashboard").hidden = false;
         renderAdminForm();
+        renderManagementOverview();
         await refreshBookings();
       } catch (error) {
         feedback.textContent = error.message;
@@ -739,6 +756,7 @@ async function initialize() {
         site = result.site;
         renderSite();
         renderAdminForm();
+        renderManagementOverview();
         $("#save-message").textContent = "Your changes are saved and live.";
       } catch (error) {
         message.textContent = error.message;
@@ -771,7 +789,7 @@ async function initialize() {
         $("#admin-bookings").innerHTML = "<p>Sign in to view appointments.</p>";
       }
     });
-    if (window.location.hash === "#management") $("#admin-trigger").click();
+    await checkAdminSession();
   }
 
   if ($("#confirmation-dialog")) {
@@ -780,7 +798,7 @@ async function initialize() {
     $("#confirmation-dialog").addEventListener("click", (event) => {
       if (event.target === $("#confirmation-dialog")) $("#confirmation-dialog").close();
     });
-    $("#confirmation-dialog").addEventListener("close", () => setDialogState($("#admin-dialog")?.open));
+    $("#confirmation-dialog").addEventListener("close", () => setDialogState(false));
   }
 }
 

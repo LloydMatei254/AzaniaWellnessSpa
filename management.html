@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#293d34">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Management | Azania Wellness Spa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css?v=5">
+    <script src="/app.js?v=3" defer></script>
+  </head>
+  <body class="management-page">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <main class="management-app" id="main">
+      <section class="management-login-screen" id="admin-login">
+      <a class="brand management-login-brand" href="/website" aria-label="Azania Wellness Spa home">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span class="brand-copy"><strong>AZANIA</strong><small>MANAGEMENT</small></span>
+      </a>
+      <section class="management-login-card" aria-labelledby="admin-title">
+        <p class="eyebrow"><span class="eyebrow-line"></span> The back office</p>
+        <h1 id="admin-title">A little care<br><em>behind the scenes.</em></h1>
+        <p>Sign in to update treatments, prices, offers, gallery and contact details, or manage appointments.</p>
+        <form id="admin-login-form">
+          <label class="form-field">Management password<input type="password" name="password" autocomplete="current-password" required></label>
+          <p class="admin-message" id="login-message" role="alert"></p>
+          <button class="button button-dark" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+        </form>
+      </section>
+      <a class="management-back-link" href="/website">← Return to Azania Wellness Spa</a>
+      </section>
+
+      <div class="management-layout" id="admin-dashboard" hidden>
+      <aside class="management-sidebar" aria-label="Management navigation">
+        <a class="brand management-brand" href="/website" aria-label="Azania Wellness Spa home">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span class="brand-copy"><strong>AZANIA</strong><small>MANAGEMENT</small></span>
+        </a>
+        <p class="management-nav-label">Workspace</p>
+        <nav class="management-nav">
+          <a class="is-active" href="#overview"><span aria-hidden="true">⌂</span> Overview</a>
+          <a href="#appointments"><span aria-hidden="true">◷</span> Appointments</a>
+          <a href="#section-treatments"><span aria-hidden="true">✧</span> Treatments</a>
+          <a href="#section-offers"><span aria-hidden="true">◇</span> Offers</a>
+          <a href="#section-gallery"><span aria-hidden="true">▧</span> Gallery</a>
+          <a href="#section-welcome"><span aria-hidden="true">⚙</span> Website details</a>
+        </nav>
+        <div class="management-sidebar-note">
+          <span class="management-status-dot" aria-hidden="true"></span>
+          <strong>Your sanctuary, in sync</strong>
+          <p>Keep your website up to date whenever you need.</p>
+          <a href="/website">View live website <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="management-account">
+          <span class="management-avatar" aria-hidden="true">A</span>
+          <span><strong>Azania team</strong><small>Management</small></span>
+          <button type="button" id="admin-logout" aria-label="Sign out">↗</button>
+        </div>
+      </aside>
+
+      <section class="management-main" aria-label="Management dashboard">
+        <header class="management-topbar" id="overview">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> Your spa, at a glance</p>
+            <h1>Welcome back <em>to your sanctuary.</em></h1>
+          </div>
+          <div class="management-top-actions">
+            <a class="management-live-link" href="/website" target="_blank" rel="noopener noreferrer">View website <span aria-hidden="true">↗</span></a>
+            <a class="button button-dark management-book-link" href="/booking">Book appointment <span aria-hidden="true">↗</span></a>
+          </div>
+        </header>
+
+        <section class="management-stats" aria-label="Spa overview">
+          <article class="management-stat-card">
+            <span class="management-stat-icon" aria-hidden="true">◷</span>
+            <p>Appointments today</p>
+            <strong id="admin-stat-today">0</strong>
+            <small>Confirmed visits</small>
+          </article>
+          <article class="management-stat-card management-stat-highlight">
+            <span class="management-stat-icon" aria-hidden="true">✧</span>
+            <p>Upcoming appointments</p>
+            <strong id="admin-stat-upcoming">0</strong>
+            <small>Confirmed bookings</small>
+          </article>
+          <article class="management-stat-card">
+            <span class="management-stat-icon" aria-hidden="true">◇</span>
+            <p>Treatments listed</p>
+            <strong id="admin-stat-treatments">0</strong>
+            <small>Available on your website</small>
+          </article>
+        </section>
+
+        <div class="management-content-grid">
+          <section class="management-panel management-appointments" id="appointments" aria-labelledby="appointments-title">
+            <div class="management-panel-heading">
+              <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> Your calendar</p>
+                <h2 id="appointments-title">Appointments</h2>
+              </div>
+              <button type="button" class="small-button" id="refresh-bookings">Refresh <span aria-hidden="true">↻</span></button>
+            </div>
+            <div id="admin-bookings" class="admin-bookings"><p>Sign in to view appointments.</p></div>
+          </section>
+
+          <aside class="management-side-panels">
+            <section class="management-panel management-details-panel" aria-labelledby="details-title">
+              <div class="management-panel-heading">
+                <div>
+                  <p class="eyebrow"><span class="eyebrow-line"></span> A quick look</p>
+                  <h2 id="details-title">Spa details</h2>
+                </div>
+                <a class="management-edit-link" href="#section-welcome">Edit</a>
+              </div>
+              <dl class="management-details-list">
+                <div><dt>Location</dt><dd id="admin-summary-location">—</dd></div>
+                <div><dt>Opening hours</dt><dd id="admin-summary-hours">—</dd></div>
+              </dl>
+            </section>
+            <section class="management-panel management-gallery-panel" aria-labelledby="gallery-preview-title">
+              <div class="management-panel-heading">
+                <div>
+                  <p class="eyebrow"><span class="eyebrow-line"></span> Your space</p>
+                  <h2 id="gallery-preview-title">Gallery spotlight</h2>
+                </div>
+                <a class="management-edit-link" href="#section-gallery">Manage</a>
+              </div>
+              <div class="management-gallery-preview" id="admin-gallery-preview"></div>
+            </section>
+          </aside>
+        </div>
+
+        <section class="management-editor" id="website-content">
+          <div class="management-editor-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span> Make it yours</p>
+              <h2>Website content</h2>
+              <p>Update the details your clients see online. Changes go live when you save.</p>
+            </div>
+          </div>
+          <form id="admin-form">
+            <div id="admin-fields"></div>
+            <p class="admin-message" id="save-message" role="status"></p>
+            <button class="button button-dark" type="submit">Save website changes <span aria-hidden="true">↗</span></button>
+          </form>
+        </section>
+      </section>
+      </div>
+    </main>
+  </body>
+</html>

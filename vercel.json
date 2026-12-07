@@ -9,6 +9,7 @@
     { "source": "/login", "destination": "/login.html" },
     { "source": "/website", "destination": "/index.html" },
     { "source": "/home", "destination": "/index.html" },
+    { "source": "/management", "destination": "/management.html" },
     { "source": "/our-story", "destination": "/our-story.html" },
     { "source": "/treatments", "destination": "/treatments.html" },
     { "source": "/the-space", "destination": "/the-space.html" },

@@ -183,34 +183,9 @@
       </nav>
       <div class="footer-end">
         <span>© <span id="current-year"></span> Azania Wellness Spa</span>
-        <button class="admin-trigger" type="button" id="admin-trigger">Management</button>
+        <a class="admin-trigger" href="/management">Management</a>
       </div>
     </footer>
-
-    <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
-      <div class="admin-shell">
-        <div class="admin-topbar"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">A</span><span class="brand-copy"><strong>AZANIA</strong><small>MANAGEMENT</small></span></a><button type="button" class="dialog-close" id="admin-close" aria-label="Close management">×</button></div>
-        <section class="admin-login" id="admin-login">
-          <p class="eyebrow"><span class="eyebrow-line"></span> The back office</p>
-          <h2 id="admin-title">A little care<br><em>behind the scenes.</em></h2>
-          <p>Sign in to update treatments, prices, offers, gallery and contact details, or manage appointments.</p>
-          <form id="admin-login-form">
-            <label class="form-field">Management password<input type="password" name="password" autocomplete="current-password" required></label>
-            <p class="admin-message" id="login-message" role="alert"></p>
-            <button class="button button-dark" type="submit">Sign in <span aria-hidden="true">↗</span></button>
-          </form>
-        </section>
-        <section class="admin-dashboard" id="admin-dashboard" hidden>
-          <div class="admin-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span> Welcome back</p><h2>Manage your <em>sanctuary.</em></h2></div><button type="button" class="text-link dark-link" id="admin-logout">Sign out <span aria-hidden="true">↗</span></button></div>
-          <p class="admin-hint">Changes save to this website. Confirm example prices and hours, and add your real contact and social details before launch.</p>
-          <form id="admin-form"><div id="admin-fields"></div><p class="admin-message" id="save-message" role="status"></p><button class="button button-dark" type="submit">Save website changes <span aria-hidden="true">↗</span></button></form>
-          <section class="admin-appointments" aria-labelledby="appointments-title">
-            <div class="admin-subheading"><div><p class="eyebrow"><span class="eyebrow-line"></span> Your calendar</p><h3 id="appointments-title">Appointments</h3></div><button type="button" class="text-link dark-link" id="refresh-bookings">Refresh <span aria-hidden="true">↻</span></button></div>
-            <div id="admin-bookings" class="admin-bookings"><p>Sign in to view appointments.</p></div>
-          </section>
-        </section>
-      </div>
-    </dialog>
 
     <dialog class="confirmation-dialog" id="confirmation-dialog" aria-labelledby="confirmation-title">
       <button type="button" class="dialog-close confirmation-close" id="confirmation-close" aria-label="Close confirmation">×</button>

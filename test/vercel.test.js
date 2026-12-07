@@ -10,6 +10,10 @@ test("Vercel handler accepts its parsed JSON request bodies", async () => {
     vercelConfig.rewrites.find((rewrite) => rewrite.source === "/api/:route*"),
     { source: "/api/:route*", destination: "/api/index?route=:route*" }
   );
+  assert.deepEqual(
+    vercelConfig.rewrites.find((rewrite) => rewrite.source === "/management"),
+    { source: "/management", destination: "/management.html" }
+  );
   const previousEnvironment = {
     adminPassword: process.env.ADMIN_PASSWORD,
     supabaseUrl: process.env.SUPABASE_URL,

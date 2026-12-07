@@ -604,6 +604,7 @@ function createApplication(options = {}) {
       "/login": ["login.html", "text/html; charset=utf-8"],
       "/website": ["index.html", "text/html; charset=utf-8"],
       "/home": ["index.html", "text/html; charset=utf-8"],
+      "/management": ["management.html", "text/html; charset=utf-8"],
       "/index.html": ["index.html", "text/html; charset=utf-8"],
       "/onboarding.js": ["onboarding.js", "text/javascript; charset=utf-8"],
       "/our-story": ["our-story.html", "text/html; charset=utf-8"],
