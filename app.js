@@ -2,6 +2,7 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const coverFlowObservers = new WeakMap();
 let site = null;
 let adminSignedIn = false;
 
@@ -80,17 +81,24 @@ function renderOffers() {
     </article>`).join("");
 }
 
-function renderGallery() {
-  const gallery = $("#gallery-grid");
-  if (!site) return;
-  if (gallery) gallery.innerHTML = site.gallery.map((image, index) => `
-      <figure class="gallery-item${index === 0 ? " gallery-wide" : ""}">
-        <img src="${escapeHtml(image.image)}" alt="${escapeHtml(image.alt)}" loading="lazy">
-        <figcaption>${escapeHtml(image.caption)}</figcaption>
-      </figure>`).join("");
+const EXTRA_GALLERY_IMAGES = [
+  {
+    id: "gallery-oil-ritual",
+    title: "A moment to unwind",
+    wordmark: "Restore",
+    alt: "A relaxing massage ritual with warm oils",
+    image: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&w=1200&q=85"
+  },
+  {
+    id: "gallery-self-care",
+    title: "A little time for you",
+    wordmark: "Unwind",
+    alt: "A woman enjoying a quiet moment of self-care",
+    image: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&w=1200&q=85"
+  }
+];
 
-  const accordion = $("#space-accordion");
-  if (!accordion) return;
+function getGalleryEntries() {
   const entries = [
     ...site.gallery.map((image) => ({
       id: image.id,
@@ -105,18 +113,126 @@ function renderGallery() {
       wordmark: service.category,
       alt: service.imageAlt || service.name,
       image: service.image
-    }))
+    })),
+    ...EXTRA_GALLERY_IMAGES
   ];
   const uniqueImages = new Set();
-  const uniqueEntries = entries.filter((entry) => {
+  return entries.filter((entry) => {
     const imageKey = entry.image.split("?")[0];
     if (uniqueImages.has(imageKey)) return false;
     uniqueImages.add(imageKey);
     return true;
+  }).slice(0, 10);
+}
+
+function renderCoverFlow(root, entries) {
+  if (!root || !entries.length) return;
+  coverFlowObservers.get(root)?.disconnect();
+  const count = entries.length;
+  root.innerHTML = `
+    <div class="cover-flow-stage" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Cover flow carousel">
+      ${entries.map((entry, index) => `
+        <button class="cover-flow-card" type="button" data-cover-index="${index}" aria-label="Show image ${index + 1}: ${escapeHtml(entry.title)}" aria-pressed="${index === 0}">
+          <img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.alt)}" loading="${index === 0 ? "eager" : "lazy"}" draggable="false">
+          <span class="cover-flow-caption">
+            <span class="cover-flow-index">${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}</span>
+            <strong>${escapeHtml(entry.title)}</strong>
+          </span>
+        </button>`).join("")}
+    </div>
+    <div class="cover-flow-controls">
+      <button class="cover-flow-control" type="button" data-cover-step="-1" aria-label="Previous gallery image"><span aria-hidden="true">←</span></button>
+      <span class="cover-flow-position" aria-live="polite">01 / ${String(count).padStart(2, "0")}</span>
+      <button class="cover-flow-control" type="button" data-cover-step="1" aria-label="Next gallery image"><span aria-hidden="true">→</span></button>
+    </div>`;
+
+  const stage = root.querySelector(".cover-flow-stage");
+  const cards = Array.from(root.querySelectorAll(".cover-flow-card"));
+  const position = root.querySelector(".cover-flow-position");
+  let activeIndex = 0;
+  let pointerStartX = null;
+  let suppressClickUntil = 0;
+
+  function activate(index) {
+    activeIndex = (index + count) % count;
+    const cardWidth = cards[0].getBoundingClientRect().width;
+    const spacing = Math.min(stage.clientWidth * 0.3, cardWidth * 0.76);
+    cards.forEach((card, cardIndex) => {
+      let offset = cardIndex - activeIndex;
+      if (offset > count / 2) offset -= count;
+      if (offset < -count / 2) offset += count;
+      const distance = Math.abs(offset);
+      const scale = Math.max(0.62, 1 - distance * 0.085);
+      card.style.transform = `translate(-50%, -50%) translateX(${offset * spacing}px) translateZ(${-distance * 52}px) rotateY(${offset * -17}deg) scale(${scale})`;
+      card.style.zIndex = String(count - distance);
+      card.style.opacity = distance > 4 ? "0" : distance > 2 ? "0.68" : "1";
+      card.style.visibility = distance > 4 ? "hidden" : "visible";
+      card.style.pointerEvents = distance > 4 ? "none" : "auto";
+      card.tabIndex = distance <= 2 ? 0 : -1;
+      card.setAttribute("aria-pressed", String(cardIndex === activeIndex));
+    });
+    position.textContent = `${String(activeIndex + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
+  }
+
+  root.querySelectorAll("[data-cover-step]").forEach((button) => {
+    button.addEventListener("click", () => activate(activeIndex + Number(button.dataset.coverStep)));
   });
-  entries.splice(0, entries.length, ...uniqueEntries);
-  while (entries.length < 5) entries.push(entries[entries.length % Math.max(1, entries.length)]);
-  accordion.innerHTML = entries.slice(0, 5).map((entry, index) => `
+  cards.forEach((card, index) => {
+    card.addEventListener("click", () => {
+      if (Date.now() < suppressClickUntil) return;
+      activate(index);
+    });
+  });
+  stage.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      activate(activeIndex + 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      activate(activeIndex - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      activate(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      activate(count - 1);
+    }
+  });
+  stage.addEventListener("pointerdown", (event) => {
+    pointerStartX = event.clientX;
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener("pointerup", (event) => {
+    if (pointerStartX === null) return;
+    const delta = event.clientX - pointerStartX;
+    pointerStartX = null;
+    if (Math.abs(delta) > 40) {
+      suppressClickUntil = Date.now() + 250;
+      activate(activeIndex + (delta < 0 ? 1 : -1));
+    }
+  });
+  stage.addEventListener("pointercancel", () => { pointerStartX = null; });
+  const resizeObserver = new ResizeObserver(() => activate(activeIndex));
+  resizeObserver.observe(stage);
+  coverFlowObservers.set(root, resizeObserver);
+  activate(0);
+}
+
+function renderGallery() {
+  const gallery = $("#gallery-grid");
+  if (!site) return;
+  if (gallery) gallery.innerHTML = site.gallery.map((image, index) => `
+      <figure class="gallery-item${index === 0 ? " gallery-wide" : ""}">
+        <img src="${escapeHtml(image.image)}" alt="${escapeHtml(image.alt)}" loading="lazy">
+        <figcaption>${escapeHtml(image.caption)}</figcaption>
+      </figure>`).join("");
+
+  const accordion = $("#space-accordion");
+  const entries = getGalleryEntries();
+  if (accordion) {
+    const accordionEntries = entries.slice();
+    while (accordionEntries.length < 5) accordionEntries.push(entries[accordionEntries.length % entries.length]);
+    accordion.innerHTML = accordionEntries.slice(0, 5).map((entry, index) => `
     <button class="space-accordion-card${index === 0 ? " is-active" : ""}" type="button" data-space-card="${index}" aria-label="Show gallery image ${index + 1}: ${escapeHtml(entry.title)}" aria-pressed="${index === 0}">
       <span class="space-accordion-photo"><img src="${escapeHtml(entry.image)}" alt="" loading="lazy"></span>
       <span class="space-accordion-vertical" aria-hidden="true">${escapeHtml(entry.wordmark)}</span>
@@ -129,25 +245,30 @@ function renderGallery() {
       </span>
     </button>`).join("");
 
-  function activateCard(card) {
-    accordion.querySelectorAll(".space-accordion-card").forEach((item) => {
-      const active = item === card;
-      item.classList.toggle("is-active", active);
-      item.setAttribute("aria-pressed", String(active));
-    });
+    if (!accordion.dataset.interactionsBound) {
+      function activateCard(card) {
+        accordion.querySelectorAll(".space-accordion-card").forEach((item) => {
+          const active = item === card;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-pressed", String(active));
+        });
+      }
+      accordion.addEventListener("pointerover", (event) => {
+        const card = event.target.closest(".space-accordion-card");
+        if (card && event.pointerType !== "touch") activateCard(card);
+      });
+      accordion.addEventListener("focusin", (event) => {
+        const card = event.target.closest(".space-accordion-card");
+        if (card) activateCard(card);
+      });
+      accordion.addEventListener("click", (event) => {
+        const card = event.target.closest(".space-accordion-card");
+        if (card) activateCard(card);
+      });
+      accordion.dataset.interactionsBound = "true";
+    }
   }
-  accordion.addEventListener("pointerover", (event) => {
-    const card = event.target.closest(".space-accordion-card");
-    if (card && event.pointerType !== "touch") activateCard(card);
-  });
-  accordion.addEventListener("focusin", (event) => {
-    const card = event.target.closest(".space-accordion-card");
-    if (card) activateCard(card);
-  });
-  accordion.addEventListener("click", (event) => {
-    const card = event.target.closest(".space-accordion-card");
-    if (card) activateCard(card);
-  });
+  renderCoverFlow($("#gallery-cover-flow"), entries);
 }
 
 function renderContact() {
