@@ -1,0 +1,120 @@
+{
+  "pricesAreIndicative": true,
+  "about": "At Azania, wellness is never one-size-fits-all. We create space for unhurried rituals, considered treatments and the kind of care that meets you where you are.",
+  "contact": {
+    "location": "97 Mimosa, Runda, Nairobi",
+    "phone": "",
+    "whatsapp": "",
+    "instagram": "",
+    "facebook": "",
+    "tiktok": ""
+  },
+  "hours": {
+    "open": "09:00",
+    "close": "17:00",
+    "days": [0, 2, 3, 4, 5, 6]
+  },
+  "services": [
+    {
+      "id": "massage-therapy",
+      "name": "Massage therapy",
+      "category": "Restore",
+      "price": 6500,
+      "duration": 75,
+      "description": "Unwind tension and settle into a restorative, full-body massage.",
+      "image": "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A relaxing massage in a softly lit treatment room"
+    },
+    {
+      "id": "facial-skincare",
+      "name": "Facials & skincare",
+      "category": "Nourish",
+      "price": 5500,
+      "duration": 60,
+      "description": "A considered facial ritual to refresh, replenish and bring back your glow.",
+      "image": "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A calming facial treatment"
+    },
+    {
+      "id": "manicure",
+      "name": "Manicure",
+      "category": "Polish",
+      "price": 2500,
+      "duration": 45,
+      "description": "An unhurried hand and nail refresh, finished with a little polish.",
+      "image": "https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "Thoughtful manicure and nail care"
+    },
+    {
+      "id": "pedicure",
+      "name": "Pedicure",
+      "category": "Restore",
+      "price": 3500,
+      "duration": 60,
+      "description": "A soothing foot ritual that leaves you feeling lighter from the ground up.",
+      "image": "https://images.unsplash.com/photo-1519415510236-718bdfcd89c8?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A relaxing spa pedicure"
+    },
+    {
+      "id": "hair-styling",
+      "name": "Hair & styling",
+      "category": "Style",
+      "price": 5000,
+      "duration": 90,
+      "description": "A little time for your hair, with styling that feels like you.",
+      "image": "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A beautiful, welcoming hair studio"
+    },
+    {
+      "id": "barbering",
+      "name": "Barbering",
+      "category": "Refine",
+      "price": 2500,
+      "duration": 45,
+      "description": "A considered cut and grooming refresh, shaped around your style.",
+      "image": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A modern barbering and grooming service"
+    },
+    {
+      "id": "body-polish",
+      "name": "Body polish",
+      "category": "Renew",
+      "price": 4500,
+      "duration": 60,
+      "description": "A gentle exfoliating ritual to soften skin and restore its natural radiance.",
+      "image": "https://images.unsplash.com/photo-1600334129128-685c5582fd35?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A serene spa and body-care ritual"
+    },
+    {
+      "id": "wellness-ritual",
+      "name": "Wellness ritual",
+      "category": "Unwind",
+      "price": 9500,
+      "duration": 120,
+      "description": "A longer pause with time to unwind, restore and make the day your own.",
+      "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85",
+      "imageAlt": "A peaceful wellness retreat"
+    }
+  ],
+  "promotions": [],
+  "gallery": [
+    {
+      "id": "gallery-sanctuary",
+      "caption": "A slower kind of day",
+      "alt": "A warm, tranquil wellness retreat",
+      "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1450&q=85"
+    },
+    {
+      "id": "gallery-facial",
+      "caption": "Care, in every detail",
+      "alt": "A soothing facial treatment",
+      "image": "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=850&q=85"
+    },
+    {
+      "id": "gallery-skincare",
+      "caption": "Little rituals, lasting glow",
+      "alt": "Skincare and beauty essentials",
+      "image": "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=850&q=85"
+    }
+  ]
+}

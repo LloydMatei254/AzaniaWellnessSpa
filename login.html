@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#263a31">
+    <meta name="description" content="Log in to your Azania Wellness Spa client account preview, or continue to explore and book without an account.">
+    <title>Log In | Azania Wellness Spa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Playfair+Display:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css?v=4">
+    <script src="/onboarding.js" defer></script>
+  </head>
+  <body class="account-page">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="account-header">
+      <a class="intro-minimal-brand" href="/" aria-label="Back to Azania introduction"><span class="brand-mark" aria-hidden="true">A</span><span class="brand-copy"><strong>AZANIA</strong><small>WELLNESS SPA</small></span></a>
+      <a class="account-guest-link" href="/website">Continue to the website <span aria-hidden="true">↗</span></a>
+    </header>
+    <main class="account-layout" id="main">
+      <div class="account-art account-art-login" aria-hidden="true"><div><span class="eyebrow light-eyebrow"><span class="eyebrow-line"></span> Your moment is waiting</span><p>Come back<br>to <em>yourself.</em></p></div></div>
+      <section class="account-card">
+        <p class="eyebrow"><span class="eyebrow-line"></span> Welcome back</p>
+        <h1>Good to have<br><em>you here.</em></h1>
+        <p class="account-intro">Sign in to pick up where you left off.</p>
+        <p class="account-preview-note"><strong>Account preview</strong><br>Client sign-in is not connected yet. No credentials will be checked or saved. You can browse treatments and book a visit without an account.</p>
+        <form class="account-form" data-account-form="login">
+          <label class="form-field">Your email<input type="email" autocomplete="email" placeholder="you@example.com" required></label>
+          <label class="form-field">Your password<input type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+          <p class="account-feedback" role="status" aria-live="polite"></p>
+          <button class="button button-dark account-submit" type="submit">Preview log in <span aria-hidden="true">↗</span></button>
+        </form>
+        <p class="account-switch">New to Azania? <a href="/signup">Create an account</a></p>
+        <a class="account-guest-secondary" href="/website">Continue as a guest <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+  </body>
+</html>

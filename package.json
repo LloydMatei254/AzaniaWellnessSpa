@@ -1,0 +1,13 @@
+{
+  "name": "azania-wellness-spa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azania Wellness Spa website and appointment booking system",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
