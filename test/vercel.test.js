@@ -5,6 +5,11 @@ const http = require("node:http");
 const test = require("node:test");
 
 test("Vercel handler accepts its parsed JSON request bodies", async () => {
+  const vercelConfig = require("../vercel.json");
+  assert.deepEqual(
+    vercelConfig.rewrites.find((rewrite) => rewrite.source === "/api/:route*"),
+    { source: "/api/:route*", destination: "/api/index?route=:route*" }
+  );
   const previousEnvironment = {
     adminPassword: process.env.ADMIN_PASSWORD,
     supabaseUrl: process.env.SUPABASE_URL,
@@ -15,7 +20,7 @@ test("Vercel handler accepts its parsed JSON request bodies", async () => {
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   delete process.env.VERCEL;
-  const handler = require("../api/[...route]");
+  const handler = require("../api");
   const server = http.createServer(async (request, response) => {
     if (request.headers["content-type"] === "application/json") {
       const chunks = [];
@@ -31,14 +36,14 @@ test("Vercel handler accepts its parsed JSON request bodies", async () => {
       server.listen(0, "127.0.0.1", resolve);
     });
     const origin = `http://127.0.0.1:${server.address().port}`;
-    const login = await fetch(`${origin}/api/admin/login`, {
+    const login = await fetch(`${origin}/api/index?route=admin%2Flogin`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password: process.env.ADMIN_PASSWORD })
     });
     assert.equal(login.status, 200);
     const cookie = login.headers.get("set-cookie").split(";")[0];
-    const session = await fetch(`${origin}/api/admin/session`, { headers: { Cookie: cookie } });
+    const session = await fetch(`${origin}/api/index?route=admin%2Fsession`, { headers: { Cookie: cookie } });
     assert.deepEqual(await session.json(), { authenticated: true });
   } finally {
     server.closeAllConnections();
