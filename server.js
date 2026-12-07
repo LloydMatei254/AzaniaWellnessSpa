@@ -6,7 +6,7 @@ const path = require("node:path");
 const { randomBytes, randomUUID, createHash, timingSafeEqual } = require("node:crypto");
 
 const ROOT = __dirname;
-const DEFAULT_DATA_DIRECTORY = path.join(ROOT, "data");
+const DEFAULT_DATA_DIRECTORY = process.env.AZANIA_DATA_DIRECTORY || path.join(ROOT, "data");
 const INITIAL_SITE_PATH = path.join(ROOT, "data", "site.json");
 const MAX_BODY_BYTES = 64 * 1024;
 const SESSION_LIFETIME_MS = 8 * 60 * 60 * 1000;

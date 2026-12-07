@@ -19,6 +19,14 @@ The management panel is at the bottom of the website under **Management**. Sign 
 
 Appointments are saved on the server and confirmed on screen with a booking reference. For email confirmations, configure `RESEND_API_KEY` and `FROM_EMAIL` as server environment variables. The sender address must be verified with Resend. If email delivery is not configured or fails, the page says so explicitly; the appointment is still saved and visible in Management.
 
+## Deploy on Render
+
+GitHub Pages only serves static files and cannot run this site's booking API or management panel. It also serves this project under a repository subpath, while the app's asset and route URLs expect a domain root. Deploy the Node.js app on a Node host instead.
+
+The included `render.yaml` configures a Render web service and a persistent disk mounted at `/var/data`. In Render, create a Blueprint from this repository and set a unique `ADMIN_PASSWORD` of at least 16 characters. `RESEND_API_KEY` and `FROM_EMAIL` are optional; add them only if email confirmations are needed. Render's service and persistent disk may incur recurring charges, so review the current pricing before creating the service.
+
+The server copies the initial `data/site.json` into the persistent disk on first start. Ongoing content edits and bookings are then stored there and survive redeploys.
+
 ## Before launch
 
 - Replace all example treatment prices and confirm the service descriptions and treatment photos.
