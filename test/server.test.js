@@ -164,3 +164,49 @@ test("booking API saves appointments, prevents double-booking, and releases canc
     await fs.rm(dataDirectory, { recursive: true, force: true });
   }
 });
+
+test("admin sessions are signed and revoked on logout", async () => {
+  const previousPassword = process.env.ADMIN_PASSWORD;
+  const previousSessionSecret = process.env.ADMIN_SESSION_SECRET;
+  process.env.ADMIN_PASSWORD = "azania-stateless-test-password";
+  delete process.env.ADMIN_SESSION_SECRET;
+  const server = createApplication();
+
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const login = await fetch(`${origin}/api/admin/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD })
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+
+    const session = await fetch(`${origin}/api/admin/session`, { headers: { Cookie: cookie } });
+    assert.deepEqual(await session.json(), { authenticated: true });
+
+    const tamperedCookie = `${cookie.slice(0, -1)}${cookie.endsWith("a") ? "b" : "a"}`;
+    const tamperedSession = await fetch(`${origin}/api/admin/session`, { headers: { Cookie: tamperedCookie } });
+    assert.deepEqual(await tamperedSession.json(), { authenticated: false });
+
+    const logout = await fetch(`${origin}/api/admin/logout`, {
+      method: "POST",
+      headers: { Cookie: cookie }
+    });
+    assert.equal(logout.status, 200);
+    assert.equal(logout.headers.get("set-cookie").includes("Max-Age=0"), true);
+    const revokedSession = await fetch(`${origin}/api/admin/session`, { headers: { Cookie: cookie } });
+    assert.deepEqual(await revokedSession.json(), { authenticated: false });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    if (previousPassword === undefined) delete process.env.ADMIN_PASSWORD;
+    else process.env.ADMIN_PASSWORD = previousPassword;
+    if (previousSessionSecret === undefined) delete process.env.ADMIN_SESSION_SECRET;
+    else process.env.ADMIN_SESSION_SECRET = previousSessionSecret;
+  }
+});

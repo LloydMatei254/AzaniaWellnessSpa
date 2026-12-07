@@ -3,7 +3,7 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { randomBytes, randomUUID, createHash, timingSafeEqual } = require("node:crypto");
+const { randomBytes, randomUUID, createHash, createHmac, timingSafeEqual } = require("node:crypto");
 
 const ROOT = __dirname;
 const DEFAULT_DATA_DIRECTORY = process.env.AZANIA_DATA_DIRECTORY || path.join(ROOT, "data");
@@ -105,11 +105,58 @@ function createApplication(options = {}) {
   const dataDirectory = options.dataDirectory || DEFAULT_DATA_DIRECTORY;
   const sitePath = path.join(dataDirectory, "site.json");
   const bookingsPath = path.join(dataDirectory, "bookings.json");
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (Boolean(supabaseUrl) !== Boolean(supabaseServiceRoleKey)) {
+    throw new Error("Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  }
+  if (process.env.VERCEL && !supabaseUrl) {
+    throw new Error("Vercel deployments require SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  }
+  const supabase = supabaseUrl ? {
+    url: supabaseUrl.replace(/\/+$/, ""),
+    serviceRoleKey: supabaseServiceRoleKey
+  } : null;
   const sessions = new Map();
   const loginAttempts = new Map();
   const bookingAttempts = new Map();
   let bookingQueue = Promise.resolve();
   let readyPromise;
+
+  async function requestSupabase(endpoint, options = {}) {
+    const headers = {
+      apikey: supabase.serviceRoleKey,
+      Authorization: `Bearer ${supabase.serviceRoleKey}`,
+      Accept: "application/json",
+      ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...options.headers
+    };
+    const response = await fetch(`${supabase.url}/rest/v1/${endpoint}`, {
+      method: options.method || "GET",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: AbortSignal.timeout(8000)
+    });
+    const text = await response.text();
+    let payload = null;
+    if (text) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        throw new Error(`Supabase returned an unreadable response (${response.status}).`);
+      }
+    }
+    if (!response.ok) {
+      const error = new Error(payload && payload.message ? payload.message : `Supabase request failed (${response.status}).`);
+      error.code = payload && payload.code;
+      throw error;
+    }
+    return payload;
+  }
+
+  async function requestSupabaseFunction(name, parameters) {
+    return requestSupabase(`rpc/${name}`, { method: "POST", body: parameters });
+  }
 
   function withBookingLock(task) {
     const result = bookingQueue.then(task, task);
@@ -142,6 +189,101 @@ function createApplication(options = {}) {
     await ensureData();
     const contents = await fs.readFile(filePath, "utf8");
     return JSON.parse(contents);
+  }
+
+  async function readSite() {
+    if (!supabase) return readJson(sitePath);
+    const rows = await requestSupabase("site_content?select=content&id=eq.1");
+    if (rows.length) return rows[0].content;
+
+    const initialSite = JSON.parse(await fs.readFile(INITIAL_SITE_PATH, "utf8"));
+    await requestSupabase("site_content?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: { id: 1, content: initialSite }
+    });
+    const seededRows = await requestSupabase("site_content?select=content&id=eq.1");
+    if (!seededRows.length) throw new Error("Could not initialize the spa's site content in Supabase.");
+    return seededRows[0].content;
+  }
+
+  async function writeSite(site) {
+    if (!supabase) return writeJson(sitePath, site);
+    await requestSupabase("site_content?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: { id: 1, content: site }
+    });
+  }
+
+  function bookingFromRow(row) {
+    return {
+      id: row.id.toUpperCase(),
+      serviceId: row.service_id,
+      serviceName: row.service_name,
+      duration: row.duration,
+      date: row.appointment_date,
+      time: row.appointment_time.slice(0, 5),
+      name: row.name,
+      phone: row.phone,
+      email: row.email,
+      note: row.note,
+      status: row.status,
+      createdAt: row.created_at,
+      location: row.location
+    };
+  }
+
+  async function readBookings() {
+    if (!supabase) return readJson(bookingsPath);
+    const rows = await requestSupabase("bookings?select=*&order=appointment_date.asc,appointment_time.asc");
+    return rows.map(bookingFromRow);
+  }
+
+  async function createStoredBooking(booking) {
+    if (!supabase) throw new Error("Supabase storage is not configured.");
+    try {
+      await requestSupabaseFunction("reserve_azania_booking", {
+        p_id: booking.id.toLowerCase(),
+        p_service_id: booking.serviceId,
+        p_service_name: booking.serviceName,
+        p_duration: booking.duration,
+        p_appointment_date: booking.date,
+        p_appointment_time: booking.time,
+        p_name: booking.name,
+        p_phone: booking.phone,
+        p_email: booking.email,
+        p_note: booking.note,
+        p_location: booking.location,
+        p_created_at: booking.createdAt
+      });
+    } catch (error) {
+      if (error.code === "23P01") throw new HttpError(409, "That time is no longer available. Please choose another.");
+      throw error;
+    }
+  }
+
+  async function cancelBooking(id) {
+    if (supabase) {
+      const rows = await requestSupabase(`bookings?id=eq.${encodeURIComponent(id.toLowerCase())}&select=*`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: { status: "cancelled" }
+      });
+      if (!rows.length) throw new HttpError(404, "That appointment could not be found.");
+      return bookingFromRow(rows[0]);
+    }
+
+    return withBookingLock(async () => {
+      const bookings = await readBookings();
+      const found = bookings.find((item) => item.id === id);
+      if (!found) throw new HttpError(404, "That appointment could not be found.");
+      if (found.status === "confirmed") {
+        found.status = "cancelled";
+        await writeJson(bookingsPath, bookings);
+      }
+      return found;
+    });
   }
 
   async function writeJson(filePath, value) {
@@ -185,6 +327,26 @@ function createApplication(options = {}) {
     }
     const declaredLength = Number(request.headers["content-length"] || 0);
     if (declaredLength > MAX_BODY_BYTES) throw new HttpError(413, "Request body is too large.");
+    let parsedBody;
+    try {
+      parsedBody = request.body;
+    } catch {
+      throw new HttpError(400, "Request body must contain valid JSON.");
+    }
+    if (parsedBody !== undefined) {
+      if (parsedBody === null) return null;
+      if (typeof parsedBody === "object" && !Buffer.isBuffer(parsedBody)) {
+        if (Buffer.byteLength(JSON.stringify(parsedBody)) > MAX_BODY_BYTES) throw new HttpError(413, "Request body is too large.");
+        return parsedBody;
+      }
+      const bodyText = Buffer.isBuffer(parsedBody) ? parsedBody.toString("utf8") : String(parsedBody);
+      if (Buffer.byteLength(bodyText) > MAX_BODY_BYTES) throw new HttpError(413, "Request body is too large.");
+      try {
+        return JSON.parse(bodyText);
+      } catch {
+        throw new HttpError(400, "Request body must contain valid JSON.");
+      }
+    }
     const chunks = [];
     let size = 0;
     for await (const chunk of request) {
@@ -209,26 +371,83 @@ function createApplication(options = {}) {
     }
   }
 
-  function getAdminSession(request) {
-    const token = parseCookies(request.headers.cookie).get("azania_admin");
-    if (!token) return null;
-    const session = sessions.get(token);
-    if (!session) return null;
-    if (session.expiresAt <= Date.now()) {
-      sessions.delete(token);
-      return null;
+  async function createAdminSession(sessionId, expiresAt) {
+    if (!supabase) {
+      sessions.set(sessionId, { expiresAt });
+      return;
     }
-    return { token, ...session };
+    await requestSupabase(`admin_sessions?expires_at=lt.${encodeURIComponent(new Date().toISOString())}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" }
+    });
+    await requestSupabase("admin_sessions", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: { session_id: sessionId, expires_at: new Date(expiresAt).toISOString() }
+    });
   }
 
-  function requireAdmin(request) {
+  async function getAdminSession(request) {
+    const token = parseCookies(request.headers.cookie).get("azania_admin");
+    if (!token) return null;
+    const [encodedPayload, signature, extra] = token.split(".");
+    if (!encodedPayload || !signature || extra) return null;
+    let payload;
+    try {
+      payload = Buffer.from(encodedPayload, "base64url").toString("utf8");
+    } catch {
+      return null;
+    }
+    const secret = process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD;
+    if (!secret) return null;
+    const expected = createHmac("sha256", secret).update(payload).digest("base64url");
+    const actualBytes = Buffer.from(signature);
+    const expectedBytes = Buffer.from(expected);
+    if (actualBytes.length !== expectedBytes.length || !timingSafeEqual(actualBytes, expectedBytes)) return null;
+    const payloadMatch = /^(\d{13}):([a-f0-9]{64})$/.exec(payload);
+    if (!payloadMatch) return null;
+    const expiresAt = Number(payloadMatch[1]);
+    if (expiresAt <= Date.now()) return null;
+    const sessionId = createHash("sha256").update(payloadMatch[2]).digest("hex");
+    if (supabase) {
+      const rows = await requestSupabase(`admin_sessions?session_id=eq.${sessionId}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=session_id`);
+      if (!rows.length) return null;
+    } else {
+      const session = sessions.get(sessionId);
+      if (!session || session.expiresAt !== expiresAt) return null;
+    }
+    return { sessionId, expiresAt };
+  }
+
+  async function revokeAdminSession(sessionId) {
+    if (!supabase) {
+      sessions.delete(sessionId);
+      return;
+    }
+    await requestSupabase(`admin_sessions?session_id=eq.${sessionId}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" }
+    });
+  }
+
+  async function requireAdmin(request) {
     requireSameOrigin(request);
-    const session = getAdminSession(request);
+    const session = await getAdminSession(request);
     if (!session) throw new HttpError(401, "Please sign in again to continue.");
     return session;
   }
 
-  function rateLimit(map, key, limit, windowMs) {
+  async function rateLimit(map, key, limit, windowMs) {
+    if (supabase) {
+      const bucketKey = createHmac("sha256", supabase.serviceRoleKey).update(key).digest("hex");
+      const allowed = await requestSupabaseFunction("consume_azania_rate_limit", {
+        p_key: bucketKey,
+        p_limit: limit,
+        p_window_ms: windowMs
+      });
+      if (allowed !== true) throw new HttpError(429, "Too many attempts. Please wait a little while and try again.");
+      return;
+    }
     const now = Date.now();
     const entry = map.get(key);
     if (!entry || entry.expiresAt <= now) {
@@ -239,6 +458,32 @@ function createApplication(options = {}) {
     if (entry.count > limit) throw new HttpError(429, "Too many attempts. Please wait a little while and try again.");
   }
 
+  async function clearRateLimit(map, key) {
+    if (supabase) {
+      const bucketKey = createHmac("sha256", supabase.serviceRoleKey).update(key).digest("hex");
+      await requestSupabaseFunction("reset_azania_rate_limit", { p_key: bucketKey });
+      return;
+    }
+    map.delete(key);
+  }
+
+  function clientAddress(request) {
+    const forwardedFor = request.headers["x-forwarded-for"];
+    if (typeof forwardedFor === "string" && forwardedFor.trim()) return forwardedFor.split(",")[0].trim();
+    return request.socket.remoteAddress || "unknown";
+  }
+
+  function createAdminSessionToken(expiresAt) {
+    const secret = process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD;
+    const nonce = randomBytes(32).toString("hex");
+    const payload = `${expiresAt}:${nonce}`;
+    const encodedPayload = Buffer.from(payload).toString("base64url");
+    const signature = createHmac("sha256", secret).update(payload).digest("base64url");
+    return {
+      token: `${encodedPayload}.${signature}`,
+      sessionId: createHash("sha256").update(nonce).digest("hex")
+    };
+  }
   function validateSiteUpdate(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new HttpError(400, "Website details are missing.");
     const hours = input.hours;
@@ -388,12 +633,12 @@ function createApplication(options = {}) {
     const pathname = requestUrl.pathname;
 
     if (request.method === "GET" && pathname === "/api/site") {
-      const site = await readJson(sitePath);
+      const site = await readSite();
       return sendJson(response, 200, { site });
     }
 
     if (request.method === "GET" && pathname === "/api/availability") {
-      const [site, bookings] = await Promise.all([readJson(sitePath), readJson(bookingsPath)]);
+      const [site, bookings] = await Promise.all([readSite(), readBookings()]);
       const service = site.services.find((item) => item.id === requestUrl.searchParams.get("serviceId"));
       if (!service) throw new HttpError(400, "Choose a valid treatment.");
       const date = requestUrl.searchParams.get("date");
@@ -407,74 +652,67 @@ function createApplication(options = {}) {
     }
 
     if (request.method === "GET" && pathname === "/api/admin/session") {
-      return sendJson(response, 200, { authenticated: Boolean(getAdminSession(request)) });
+      return sendJson(response, 200, { authenticated: Boolean(await getAdminSession(request)) });
     }
 
     if (request.method === "POST" && pathname === "/api/admin/login") {
       requireSameOrigin(request);
       const password = process.env.ADMIN_PASSWORD;
       if (!password || password.length < 16) throw new HttpError(503, "Management login is not configured. Set a 16-character or longer ADMIN_PASSWORD on the server.");
-      const address = request.socket.remoteAddress || "unknown";
-      rateLimit(loginAttempts, address, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+      const address = clientAddress(request);
+      const rateLimitKey = `login:${address}`;
+      await rateLimit(loginAttempts, rateLimitKey, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
       const input = await readRequestBody(request);
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new HttpError(400, "Enter your management password.");
       const suppliedHash = createHash("sha256").update(String(input.password || "")).digest();
       const expectedHash = createHash("sha256").update(password).digest();
       if (!timingSafeEqual(suppliedHash, expectedHash)) throw new HttpError(401, "That password didn’t match. Please try again.");
-      loginAttempts.delete(address);
-      const token = randomBytes(32).toString("hex");
-      sessions.set(token, { expiresAt: Date.now() + SESSION_LIFETIME_MS });
+      await clearRateLimit(loginAttempts, rateLimitKey);
+      const expiresAt = Date.now() + SESSION_LIFETIME_MS;
+      const session = createAdminSessionToken(expiresAt);
+      await createAdminSession(session.sessionId, expiresAt);
       const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
       return sendJson(response, 200, { authenticated: true }, {
-        "Set-Cookie": `azania_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_LIFETIME_MS / 1000}${secure}`
+        "Set-Cookie": `azania_admin=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_LIFETIME_MS / 1000}${secure}`
       });
     }
 
     if (request.method === "POST" && pathname === "/api/admin/logout") {
-      const session = requireAdmin(request);
-      sessions.delete(session.token);
+      const session = await requireAdmin(request);
+      await revokeAdminSession(session.sessionId);
       return sendJson(response, 200, { authenticated: false }, {
         "Set-Cookie": "azania_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"
       });
     }
 
     if (request.method === "GET" && pathname === "/api/admin/bookings") {
-      requireAdmin(request);
-      const bookings = await readJson(bookingsPath);
+      await requireAdmin(request);
+      const bookings = await readBookings();
       bookings.sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`));
       return sendJson(response, 200, { bookings: bookings.slice(0, 200) });
     }
 
     if (request.method === "PUT" && pathname === "/api/admin/site") {
-      requireAdmin(request);
+      await requireAdmin(request);
       const input = await readRequestBody(request);
       const site = validateSiteUpdate(input);
-      await writeJson(sitePath, site);
+      await writeSite(site);
       return sendJson(response, 200, { site });
     }
 
     const cancelMatch = /^\/api\/admin\/bookings\/([0-9a-f-]{36})\/cancel$/i.exec(pathname);
     if (request.method === "POST" && cancelMatch) {
-      requireAdmin(request);
-      const booking = await withBookingLock(async () => {
-        const bookings = await readJson(bookingsPath);
-        const found = bookings.find((item) => item.id === cancelMatch[1]);
-        if (!found) throw new HttpError(404, "That appointment could not be found.");
-        if (found.status === "confirmed") {
-          found.status = "cancelled";
-          await writeJson(bookingsPath, bookings);
-        }
-        return found;
-      });
+      await requireAdmin(request);
+      const booking = await cancelBooking(cancelMatch[1]);
       return sendJson(response, 200, { booking });
     }
 
     if (request.method === "POST" && pathname === "/api/bookings") {
-      const address = request.socket.remoteAddress || "unknown";
-      rateLimit(bookingAttempts, address, 8, 60 * 60 * 1000);
+      const address = clientAddress(request);
+      await rateLimit(bookingAttempts, `booking:${address}`, 8, 60 * 60 * 1000);
       const input = await readRequestBody(request);
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new HttpError(400, "Enter your appointment details.");
-      const site = await readJson(sitePath);
+      const site = await readSite();
       const service = site.services.find((item) => item.id === input.serviceId);
       if (!service) throw new HttpError(400, "Please choose a valid treatment.");
       const name = requiredText(input.name, "Your name", 80);
@@ -487,8 +725,8 @@ function createApplication(options = {}) {
       if (!isValidDate(date) || date < todayLocal()) throw new HttpError(400, "Choose a date that hasn’t passed.");
       if (minutesFromTime(time) === null) throw new HttpError(400, "Choose an available appointment time.");
       const note = optionalText(input.note || "", "Appointment note", 500);
-      const booking = await withBookingLock(async () => {
-        const bookings = await readJson(bookingsPath);
+      const createBooking = async () => {
+        const bookings = await readBookings();
         const slots = getAvailableSlots(site, bookings, date, service);
         if (!slots.includes(time)) throw new HttpError(409, "That time is no longer available. Please choose another.");
         const saved = {
@@ -506,10 +744,15 @@ function createApplication(options = {}) {
           createdAt: new Date().toISOString(),
           location: site.contact.location
         };
-        bookings.push(saved);
-        await writeJson(bookingsPath, bookings);
+        if (supabase) {
+          await createStoredBooking(saved);
+        } else {
+          bookings.push(saved);
+          await writeJson(bookingsPath, bookings);
+        }
         return saved;
-      });
+      };
+      const booking = supabase ? await createBooking() : await withBookingLock(createBooking);
       const notification = await sendEmailConfirmation(booking);
       return sendJson(response, 201, { booking, notification });
     }
