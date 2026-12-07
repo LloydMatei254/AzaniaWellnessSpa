@@ -24,7 +24,7 @@ Appointments are saved on the server and confirmed on screen with a booking refe
 GitHub Pages cannot run the booking API or management panel. Vercel runs the API as Node.js Functions, and Supabase stores site content, bookings, and shared rate limits in PostgreSQL so they persist between function calls and deployments.
 
 1. Create a Supabase project, open **SQL Editor**, and run [`supabase/schema.sql`](./supabase/schema.sql).
-2. Import this repository into Vercel with the repository root as the **Root Directory** and the **Node.js** preset. The included `vercel.json` maps the site's clean page URLs and security headers.
+2. Import this repository into Vercel with the repository root as the **Root Directory** and **Other** as the Framework Preset. Leave the build and output directory overrides unset; Vercel will serve the static HTML and discover the Node.js function under `api/`. The included `vercel.json` maps the site's clean page URLs and security headers.
 3. Add these Vercel environment variables:
    - `SUPABASE_URL`: the project's URL.
    - `SUPABASE_SERVICE_ROLE_KEY`: the server-only service role/secret key. Never expose it in browser code or commit it to GitHub.
